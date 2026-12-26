@@ -7,7 +7,7 @@ Emails you when your Laravel app throws an exception, with the request details a
 ![Laravel](https://img.shields.io/badge/Laravel-8%20to%2013-ff2d20?style=flat-square)
 ![PHP](https://img.shields.io/badge/PHP-%3E%3D7.4-777bb4?style=flat-square)
 
-**Interactive guide:** open [`docs/index.html`](docs/index.html) in a browser, pick your Laravel version and copy the matching steps.
+**[Open the interactive guide](https://damku999.github.io/excptionemail/)** to pick your Laravel version and copy the matching steps.
 
 ![Email with full details turned on](docs/email.png)
 
