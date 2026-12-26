@@ -37,16 +37,19 @@
     ],
     "require": {
         "php": ">=7.4 || ^8.0",
-        "illuminate/support": "8.*|9.*|10.*|11.*",
-        "illuminate/view": "8.*|9.*|10.*|11.*",
-        "illuminate/config": "8.*|9.*|10.*|11.*",
-        "illuminate/mail": "8.*|9.*|10.*|11.*",
-        "illuminate/log": "8.*|9.*|10.*|11.*",
-        "illuminate/queue": "8.*|9.*|10.*|11.*",
-        "illuminate/console": "8.*|9.*|10.*|11.*",
-        "symfony/error-handler": "~5.1|~6.0|~7.0"
+        "illuminate/support": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/view": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/config": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/mail": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/log": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/queue": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "illuminate/console": "8.*|9.*|10.*|11.*|12.*|13.*",
+        "symfony/error-handler": "~5.1|~6.0|~7.0|~8.0"
     },
-    "require-dev": {},
+    "require-dev": {
+        "orchestra/testbench": "^6.0|^7.0|^8.0|^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^9.5|^10.0|^11.0|^12.0"
+    },
     "autoload": {
         "psr-4": {
             "Webmonks\\ExceptionEmail\\": "src/"

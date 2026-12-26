@@ -1,211 +1,135 @@
-# Laravel Exception Notifications
+# Exception Email
 
-An easy-to-use package for sending email notifications with stack traces whenever an exception occurs in your Laravel application.
+Emails you when your Laravel app throws an exception, with the request details and stack trace.
 
-![exceptionemail example image](exceptionemail.png?raw=true "ExceptionEmail")
+[![Version](https://img.shields.io/packagist/v/darshan/exceptionemail.svg?style=flat-square)](https://packagist.org/packages/darshan/exceptionemail)
+[![Downloads](https://img.shields.io/packagist/dt/darshan/exceptionemail.svg?style=flat-square)](https://packagist.org/packages/darshan/exceptionemail)
+![Laravel](https://img.shields.io/badge/Laravel-8%20to%2013-ff2d20?style=flat-square)
+![PHP](https://img.shields.io/badge/PHP-%3E%3D7.4-777bb4?style=flat-square)
 
-## Installation Guide
+**Interactive guide:** open [`docs/index.html`](docs/index.html) in a browser, pick your Laravel version and copy the matching steps.
 
-### 1. Install via Composer
+![Email with full details turned on](docs/email.png)
 
-To install the package, run the following Composer command:
+## Versions
+
+| Laravel | PHP that Laravel supports | This package |
+|---|---|---|
+| 13 | 8.3 to 8.5 | Tested on PHP 8.5 |
+| 12 | 8.2 to 8.5 | Tested on PHP 8.4 |
+| 11 | 8.2 to 8.4 | Tested on PHP 8.2 |
+| 10 | 8.1 to 8.3 | Tested on PHP 8.1 |
+| 9 | 8.0 to 8.2 | Tested on PHP 8.0 |
+| 8 | 7.3 to 8.1 | Tested on PHP 7.4 |
+
+Package PHP requirement: `>=7.4`. The package tests pass on every version marked as tested.
+
+## Setup
+
+### 1. Install
 
 ```bash
 composer require darshan/exceptionemail
-```
-
-### 2. Configure Laravel
-
-#### Breaking Changes for Laravel 11: Exception Handling in a Custom Service Provider
-
-In Laravel 11, exception handling logic should be placed in a custom service provider. Follow these steps to set it up:
-
-1. **Create a Custom Service Provider:**
-
-Create a new service provider that will handle exceptions in your application. Add the following code in `app/Providers/ExceptionServiceProvider.php`:
-
-```php
-namespace App\Providers;
-
-use Illuminate\Support\ServiceProvider;
-use Throwable;
-
-class ExceptionServiceProvider extends ServiceProvider
-{
-    public function register()
-    {
-        // Nothing here for now.
-    }
-
-    public function boot()
-    {
-        app()->error(function (Throwable $e) {
-            app('exceptionemail')->captureException($e);
-        });
-    }
-}
-```
-
-2. **Register the Service Provider:**
-
-In `bootstrap/providers.php`, register your custom `ExceptionServiceProvider` by adding it to the `providers` array:
-
-```php
-return [
-    // Other service providers...
-    App\Providers\ExceptionServiceProvider::class,
-],
-```
-
-#### Add ExceptionEmail's Exception Capturing (for version of Laravel below 11 like 8,9,10)
-
-In order to capture exceptions and send emails (for Laravel versions prior to 11 or if you prefer using `Handler.php`), modify the `report` method in your `app/Exceptions/Handler.php` file:
-
-```php
-use Throwable;
-
-public function report(Throwable $exception)
-{
-    app('exceptionemail')->captureException($exception);
-
-    parent::report($exception);
-}
-```
-
-### 3. Publish the Configuration File
-
-Publish the ExceptionEmail configuration file by running the following Artisan command:
-
-```bash
 php artisan vendor:publish --provider="Webmonks\ExceptionEmail\ExceptionEmailServiceProvider"
 ```
 
-This will create a configuration file at `config/exceptionemail.php`.
-
-## Configuration
-
-### Silent Mode
-
-By default, the package is configured with `'silent' => true` to prevent sending exception emails in development environments, especially when `'debug' => true` is enabled in Laravel.
-
-You can control this behavior with the following configuration option:
+### 2. Report exceptions (Laravel 11 to 13)
 
 ```php
-'silent' => env('IS_EXCEPTION_EMAIL_SILENT', true),
+// bootstrap/app.php
+->withExceptions(function (Exceptions $exceptions) {
+    $exceptions->report(function (Throwable $e) {
+        app('exceptionemail')->captureException($e);
+    });
+})
 ```
 
-To enable email notifications when exceptions occur, set `IS_EXCEPTION_EMAIL_SILENT=false` in your `.env` file.
-
-### Capture Exceptions
-
-You can specify which types of exceptions should trigger email notifications. By default, the package includes `Symfony\Component\Debug\Exception\FatalErrorException::class`.
+### 3. Report exceptions (Laravel 8 to 10)
 
 ```php
-'capture' => [
-    Symfony\Component\Debug\Exception\FatalErrorException::class,
-],
-```
-
-To capture all exceptions, you can use the wildcard `'*'`:
-
-```php
-'capture' => [
-    '*'
-],
-```
-
-### Ignored Exceptions
-
-You may define exceptions that should not trigger email notifications. This is done by adding them to the `ignored_exception` array.
-
-```php
-'ignored_exception' => [
-    // Webmonks\ExceptionEmail\Exceptions\DummyException::class,
-],
-```
-
-For example, to ignore `FatalErrorException`, use the following:
-
-```php
-'ignored_exception' => [
-    Symfony\Component\Debug\Exception\FatalErrorException::class,
-],
-```
-
-#### Usage in `Handler.php`
-
-Update the `report` method in `app/Exceptions/Handler.php` to incorporate ignored exceptions:
-
-```php
-public function report(Exception $exception)
+// app/Exceptions/Handler.php
+public function report(Throwable $e)
 {
-    if ($this->shouldReport($exception)) {
-        app('exceptionemail')->captureException($exception);
+    if ($this->shouldReport($e)) {
+        app('exceptionemail')->captureException($e);
     }
 
-    parent::report($exception);
+    parent::report($e);
 }
 ```
 
-### Recipients
-
-Specify the email addresses that should receive the exception notifications by updating the `to` array:
+### 4. Choose recipients and exceptions
 
 ```php
-'to' => [
-    'hello@example.com',
-],
+// config/exceptionemail.php
+'to'      => ['dev@example.com'],
+'capture' => ['*'],   // the default captures fatal errors only
 ```
 
-### Ignored Bots
-
-You can configure the package to ignore errors triggered by bots, like search engine crawlers. The default configuration includes common bots such as:
-
-```php
-'ignored_bots' => [
-    'googlebot',
-    'bingbot',
-    'slurp', 
-    'ia_archiver',
-],
-```
-
-## Customizing Emails
-
-To customize the subject and body of the error notification emails, publish the email templates by running:
-
-```bash
-php artisan vendor:publish --provider="Webmonks\ExceptionEmail\ExceptionEmailServiceProvider"
-```
-
-> **Note:** Only run this command once to avoid overwriting custom changes.
-
-The email views will be published to `resources/views/vendor/exceptionemail`. You can modify the templates as needed, and you have access to the `$exception` object in the views.
-
-## Testing the Integration
-
-To verify that ExceptionEmail is correctly set up and working, use the following Artisan command:
+### 5. Send a test email
 
 ```bash
 php artisan exceptionemail:test
 ```
 
-This command will throw a `Webmonks\ExceptionEmail\Exceptions\DummyException`, and the package will capture and send it as an email. If everything is set up correctly, you should receive the test email.
+## Usage
 
-## Security
+<details>
+<summary><strong>Turn emails off locally</strong></summary>
 
-If you discover any security issues, please contact us directly via email at damku999@gmail.com, rather than opening an issue on GitHub.
+```env
+IS_EXCEPTION_EMAIL_SILENT=true
+```
 
-## Credits
+</details>
 
-- [Darshan Baraiya](https://github.com/damku999)
-- [Squareboat](https://github.com/squareboat/sneaker)
-- [All Contributors](../../contributors)
+<details>
+<summary><strong>Include request details and the stack trace</strong></summary>
 
-## About Webmonks
+By default the email has only the exception message. Full details include request headers and form input, which can contain passwords, cookies and tokens.
 
-[Webmonks](https://webmonks.in) is a product development startup based in Ahmedabad, India. You can explore all our open-source projects on [GitHub](https://github.com/damku999).
+```env
+IS_EXCEPTION_EMAIL_NOTIFY=false
+```
+
+</details>
+
+<details>
+<summary><strong>Ignore some exceptions</strong></summary>
+
+```php
+'ignored_exception' => [
+    Illuminate\Validation\ValidationException::class,
+],
+```
+
+</details>
+
+<details>
+<summary><strong>Change the email</strong></summary>
+
+The publish step in Setup copies the subject and body views here.
+
+```text
+resources/views/vendor/exceptionemail/email
+```
+
+</details>
+
+## Good to know
+
+- On Laravel 11 and newer, `Event::listen(Throwable::class, ...)` does not work, because Laravel does not send exceptions as events. Use `withExceptions` as shown.
+- Requests from the crawlers listed in `ignored_bots` never send an email.
+- If sending fails, the package writes the mail error to your log.
+
+## About WebMonks Technologies
+
+<a href="https://webmonks.in"><img src="docs/webmonks-technologies.png" alt="WebMonks Technologies" height="48"></a>
+
+[WebMonks Technologies](https://webmonks.in) has built web apps, mobile apps and SaaS products since 2012, from Ahmedabad, India. Need help with a Laravel project? [Get in touch](https://webmonks.in) or email [info@webmonks.in](mailto:info@webmonks.in).
+
+Our other Laravel packages: [Laravel Log Viewer](https://github.com/damku999/LaraLogViewer), [Exception Notifier](https://github.com/damku999/exception-notifier), [Laravel Odoo](https://github.com/damku999/laravelodoo), [Webmonks Support](https://github.com/damku999/support), [Laravel 2FA](https://github.com/webmonks-technologies/laravel-2fa), [Laravel API Modules](https://github.com/damku999/laravel-api-modules).
 
 ## License
 
-This package is open-sourced software licensed under the [MIT License](LICENSE.md).
+MIT. See [LICENSE.md](LICENSE.md).

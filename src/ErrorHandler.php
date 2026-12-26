@@ -46,7 +46,8 @@ class ErrorHandler
      */
     public function convertExceptionToString($exception)
     {
-        return $this->view->make('exceptionemail::email.subject', compact('exception'))->render();
+        // A subject is a single header line.
+        return trim(preg_replace('/\s+/', ' ', $this->view->make('exceptionemail::email.subject', compact('exception'))->render()));
     }
 
     /**
