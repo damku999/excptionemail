@@ -229,8 +229,8 @@ Based on [Sneaker](https://github.com/squareboat/sneaker) by SquareBoat (MIT). W
 
 Our other Laravel packages: [Laravel Log Viewer](https://github.com/damku999/LaraLogViewer), [Exception Notifier](https://github.com/damku999/exception-notifier), [Laravel Odoo](https://github.com/damku999/laravelodoo), [Webmonks Support](https://github.com/damku999/support), [Laravel 2FA](https://github.com/webmonks-technologies/laravel-2fa), [Laravel API Modules](https://github.com/damku999/laravel-api-modules), [India Toolkit](https://github.com/webmonks-technologies/india-toolkit), [Laravel Document Numbers](https://github.com/webmonks-technologies/laravel-document-numbers), [Laravel Activity Log](https://github.com/webmonks-technologies/laravel-activitylog), [Laravel Encrypted API Logs](https://github.com/webmonks-technologies/laravel-encrypted-api-logs).
 
+This package also exists for [Go](https://github.com/webmonks-technologies/laravel-exception-email-go) and [Rust](https://github.com/webmonks-technologies/laravel-exception-email-rust).
+
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
-
-This package also exists for [Go](https://github.com/webmonks-technologies/laravel-exception-email-go) and [Rust](https://github.com/webmonks-technologies/laravel-exception-email-rust).
