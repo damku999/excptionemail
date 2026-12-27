@@ -4,6 +4,7 @@ Emails you when your Laravel app throws an exception, with the request details a
 
 [![Version](https://img.shields.io/packagist/v/darshan/exceptionemail.svg?style=flat-square)](https://packagist.org/packages/darshan/exceptionemail)
 [![Downloads](https://img.shields.io/packagist/dt/darshan/exceptionemail.svg?style=flat-square)](https://packagist.org/packages/darshan/exceptionemail)
+[![Stars](https://img.shields.io/github/stars/damku999/excptionemail?style=flat-square&label=stars)](https://github.com/damku999/excptionemail)
 ![Laravel](https://img.shields.io/badge/Laravel-8%20to%2013-ff2d20?style=flat-square)
 ![PHP](https://img.shields.io/badge/PHP-%3E%3D7.4-777bb4?style=flat-square)
 
