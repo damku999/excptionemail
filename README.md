@@ -232,3 +232,5 @@ Our other Laravel packages: [Laravel Log Viewer](https://github.com/damku999/Lar
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
+
+This package also exists for [Go](https://github.com/webmonks-technologies/laravel-exception-email-go) and [Rust](https://github.com/webmonks-technologies/laravel-exception-email-rust).
