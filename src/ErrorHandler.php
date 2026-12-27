@@ -6,6 +6,7 @@ use Illuminate\View\Factory;
 use Symfony\Component\ErrorHandler\ErrorRenderer\HtmlErrorRenderer;
 use Symfony\Component\ErrorHandler\Exception\FlattenException;
 use Illuminate\Config\Repository;
+use Illuminate\Support\Str;
 
 
 class ErrorHandler
@@ -106,7 +107,31 @@ class ErrorHandler
         if (!$this->isNotifyOnly()) {
             $content = $this->removeTitle($content);
         }
-        return $this->view->make('exceptionemail::email.body', compact('content', 'css', 'exception'))->render();
+        $headers = $this->hideSecrets(request()->headers->all());
+        $input = $this->hideSecrets(request()->all());
+
+        return $this->view->make('exceptionemail::email.body', compact('content', 'css', 'exception', 'headers', 'input'))->render();
+    }
+
+    /**
+     * Replace the value of every field that matches the "hidden_fields" list.
+     *
+     * @param  array $data
+     * @return array
+     */
+    private function hideSecrets(array $data)
+    {
+        $patterns = (array) $this->config->get('exceptionemail.hidden_fields', []);
+
+        foreach ($data as $key => $value) {
+            if (Str::is($patterns, strtolower((string) $key))) {
+                $data[$key] = '[hidden]';
+            } elseif (is_array($value)) {
+                $data[$key] = $this->hideSecrets($value);
+            }
+        }
+
+        return $data;
     }
 
     /**

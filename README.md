@@ -12,6 +12,21 @@ Emails you when your Laravel app throws an exception, with the request details a
 
 ![Email with full details turned on](docs/email.png)
 
+## Why this package
+
+The original stops at Laravel 7. We needed the same simple error email on newer Laravel versions, with enough control that a busy site does not fill an inbox.
+
+| | squareboat/sneaker | This package |
+|---|---|---|
+| Laravel versions | 5.3 to 7 | 8 to 13 |
+| Same error many times | One email each time | One email per 5 minutes, or the time you set |
+| Recipients | One list | One list, plus separate addresses per error type |
+| Sender, queue name and connection | Not in its config | One setting for each |
+| Ignore some errors | No ignore list | `ignored_exception` list |
+| Request details in the email | Page address | Page address, user, IP, headers and form fields, with secrets hidden |
+
+For Laravel 7 or older, use the original.
+
 ## Versions
 
 | Laravel | PHP that Laravel supports | This package |
@@ -76,6 +91,54 @@ php artisan exceptionemail:test
 ## Usage
 
 <details>
+<summary><strong>Limit repeated errors</strong></summary>
+
+The same error (class, file and line) is emailed once per 5 minutes. Use `0` to email every one.
+
+```env
+EXCEPTION_EMAIL_THROTTLE_MINUTES=30
+```
+
+</details>
+
+<details>
+<summary><strong>Send some errors to other people</strong></summary>
+
+The first matching class wins. Everything else goes to the `to` list.
+
+```php
+// config/exceptionemail.php
+'to_by_exception' => [
+    Illuminate\Database\QueryException::class => ['database@example.com'],
+],
+```
+
+</details>
+
+<details>
+<summary><strong>Hide more fields</strong></summary>
+
+Passwords, tokens, cookies, API keys and card numbers already show as `[hidden]`. The list you write replaces the default one, so keep the entries you need. It covers headers and form fields, not the text of the error itself.
+
+```php
+// config/exceptionemail.php
+'hidden_fields' => ['*password*', '*token*', '*cookie*', '*authorization*', 'aadhaar', 'pan'],
+```
+
+</details>
+
+<details>
+<summary><strong>Choose the sender and queue</strong></summary>
+
+```env
+EXCEPTION_EMAIL_FROM=errors@example.com
+EXCEPTION_EMAIL_QUEUE=errors
+EXCEPTION_EMAIL_QUEUE_CONNECTION=redis
+```
+
+</details>
+
+<details>
 <summary><strong>Turn emails off locally</strong></summary>
 
 ```env
@@ -122,6 +185,11 @@ resources/views/vendor/exceptionemail/email
 - On Laravel 11 and newer, `Event::listen(Throwable::class, ...)` does not work, because Laravel does not send exceptions as events. Use `withExceptions` as shown.
 - Requests from the crawlers listed in `ignored_bots` never send an email.
 - If sending fails, the package writes the mail error to your log.
+- Upgrading from 1.1 or older with published views? Version 1.2 hides passwords, tokens and cookies in `body.blade.php`. Publish the views again with `--tag=views --force`, or your old copy keeps emailing them.
+
+## Credits
+
+Based on [Sneaker](https://github.com/squareboat/sneaker) by SquareBoat (MIT). WebMonks maintains this version and added the points in the table above.
 
 ## About WebMonks Technologies
 
@@ -129,7 +197,7 @@ resources/views/vendor/exceptionemail/email
 
 [WebMonks Technologies](https://webmonks.in) has built web apps, mobile apps and SaaS products since 2015, from Ahmedabad, India. Need help with a Laravel project? [Get in touch](https://webmonks.in) or email [info@webmonks.in](mailto:info@webmonks.in).
 
-Our other Laravel packages: [Laravel Log Viewer](https://github.com/damku999/LaraLogViewer), [Exception Notifier](https://github.com/damku999/exception-notifier), [Laravel Odoo](https://github.com/damku999/laravelodoo), [Webmonks Support](https://github.com/damku999/support), [Laravel 2FA](https://github.com/webmonks-technologies/laravel-2fa), [Laravel API Modules](https://github.com/damku999/laravel-api-modules).
+Our other Laravel packages: [Laravel Log Viewer](https://github.com/damku999/LaraLogViewer), [Exception Notifier](https://github.com/damku999/exception-notifier), [Laravel Odoo](https://github.com/damku999/laravelodoo), [Webmonks Support](https://github.com/damku999/support), [Laravel 2FA](https://github.com/webmonks-technologies/laravel-2fa), [Laravel API Modules](https://github.com/damku999/laravel-api-modules), [India Toolkit](https://github.com/webmonks-technologies/india-toolkit), [Laravel Document Numbers](https://github.com/webmonks-technologies/laravel-document-numbers), [Laravel Activity Log](https://github.com/webmonks-technologies/laravel-activitylog), [Laravel Encrypted API Logs](https://github.com/webmonks-technologies/laravel-encrypted-api-logs).
 
 ## License
 

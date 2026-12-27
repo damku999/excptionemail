@@ -5,6 +5,7 @@ namespace Webmonks\ExceptionEmail;
 use Psr\Log\LoggerInterface;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Config\Repository;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 class ExceptionEmail
@@ -81,7 +82,7 @@ class ExceptionEmail
             if ($this->isIgnoredException($exception)) {
                 return;
             }
-            if ($this->shouldCapture($exception)) {
+            if ($this->shouldCapture($exception) && ($testing || ! $this->wasJustSent($exception))) {
                 $this->capture($exception);
             }
         } catch (Throwable $e) {
@@ -107,13 +108,62 @@ class ExceptionEmail
      */
     private function capture($exception)
     {
-        $recipients = $this->config->get('exceptionemail.to');
+        $recipients = $this->recipientsFor($exception);
 
         $subject = $this->handler->convertExceptionToString($exception);
 
         $body = $this->handler->convertExceptionToHtml($exception);
 
-        $this->mailer->to($recipients)->send(new ErrorMailer($subject, $body));
+        $mail = new ErrorMailer($subject, $body);
+        $mail->onConnection($this->config->get('exceptionemail.queue.connection'));
+        $mail->onQueue($this->config->get('exceptionemail.queue.name'));
+
+        if ($from = $this->config->get('exceptionemail.from')) {
+            $mail->from($from);
+        }
+
+        $this->mailer->to($recipients)->send($mail);
+    }
+
+    /**
+     * Get the addresses for this error: the first matching type, or the default list.
+     *
+     * @param  Throwable|\Exception $exception
+     * @return array|string
+     */
+    private function recipientsFor($exception)
+    {
+        foreach ((array) $this->config->get('exceptionemail.to_by_exception', []) as $type => $addresses) {
+            if ($exception instanceof $type) {
+                return $addresses;
+            }
+        }
+
+        return $this->config->get('exceptionemail.to');
+    }
+
+    /**
+     * Determine if the same error was already emailed within the throttle time.
+     *
+     * @param  Throwable|\Exception $exception
+     * @return boolean
+     */
+    private function wasJustSent($exception)
+    {
+        $minutes = (int) $this->config->get('exceptionemail.throttle_minutes', 0);
+
+        if ($minutes < 1) {
+            return false;
+        }
+
+        $key = 'exceptionemail:'.sha1(get_class($exception).$exception->getFile().$exception->getLine());
+
+        try {
+            return ! Cache::add($key, true, $minutes * 60);
+        } catch (Throwable $e) {
+            // A broken cache must not hide the error itself.
+            return false;
+        }
     }
 
     /**

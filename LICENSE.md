@@ -1,6 +1,8 @@
 # The MIT License (MIT)
 
-Copyright © 2021 [Webmonks](https://webmonks.in)
+Copyright © 2016 [SquareBoat](https://squareboat.com) (original Sneaker package)
+
+Copyright © 2021 [Webmonks](https://webmonks.in) (later changes)
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

@@ -43,10 +43,10 @@
             Requested Url - {{ request()->url() }}
         </div>
          <div class="extra-info">
-            Request Headers - <pre>{{ print_r(request()->header(), true) }}</pre>
+            Request Headers - <pre>{{ print_r($headers, true) }}</pre>
         </div>
         <div class="extra-info">
-            Request Body - <pre>{{ print_r(request()->all() ?? request()->json()->all(), true) }}</pre>
+            Request Body - <pre>{{ print_r($input, true) }}</pre>
         </div> 
         <div class="extra-info">
             &#128336; &nbsp;{{ date('l, jS \of F Y h:i:s a') }} {{ date_default_timezone_get() }}
@@ -55,7 +55,7 @@
             User - {{ optional(request()->user())->email ?? 'Guest' }}
         </div>
         <div class="extra-info">
-            User - {{ request()->ip() ?? '' }}
+            IP address - {{ request()->ip() ?? '' }}
         </div>
         <div class="extra-info">
             {!! $content !!}
