@@ -39,6 +39,16 @@
         </style>
     </head>
     <body>
+        @if ($held)
+            <div class="extra-info">
+                This error also happened {{ $held }} more {{ $held === 1 ? 'time' : 'times' }} since the last email.
+            </div>
+        @endif
+        @if ($command)
+            <div class="extra-info">
+                Command - {{ $command }}
+            </div>
+        @endif
         <div class="extra-info">
             Requested Url - {{ request()->url() }}
         </div>

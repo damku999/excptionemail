@@ -49,18 +49,58 @@ return [
     'ignored_exception' => [
         // Webmonks\ExceptionEmail\Exceptions\DummyException::class,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | More ways to ignore errors
+    |--------------------------------------------------------------------------
+    |
+    | "*" matches any text in messages and URLs. For anything else, call
+    | ExceptionEmail::skipWhen() with your own rule.
+    |
+    */
+    'ignored_status_codes' => [], // [404, 419, 429]
+    'ignored_messages' => [],     // ['*Connection reset by peer*']
+    'ignored_urls' => [],         // ['health', 'webhooks/*']
+    'ignored_environments' => [], // ['local', 'testing']
+
+    /*
+    |--------------------------------------------------------------------------
+    | Critical errors
+    |--------------------------------------------------------------------------
+    |
+    | Emailed every time. They skip "report_after" and "throttle_minutes".
+    |
+    */
+    'critical_exception' => [
+        // \Illuminate\Database\QueryException::class,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Report after
+    |--------------------------------------------------------------------------
+    |
+    | Email an error only when it has happened this many times within the
+    | given minutes. 1 emails it the first time.
+    |
+    */
+    'report_after' => env('EXCEPTION_EMAIL_REPORT_AFTER', 1),
+    'report_within_minutes' => env('EXCEPTION_EMAIL_REPORT_WITHIN_MINUTES', 60),
+
     /*
     |--------------------------------------------------------------------------
     | Error email recipients
     |--------------------------------------------------------------------------
     |
-    | Email stack traces to these addresses.
+    | Email stack traces to these addresses. Use an array, or a string with
+    | commas between the addresses.
     |
     */
 
-    'to' => [
-        'hello@example.com',
-    ],
+    'to' => env('EXCEPTION_EMAIL_TO', 'hello@example.com'),
+
+    'cc' => env('EXCEPTION_EMAIL_CC'),
 
     /*
     |--------------------------------------------------------------------------
@@ -107,7 +147,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | The same error (class, file and line) is emailed once in this many
-    | minutes. Set it to 0 to email every occurrence.
+    | minutes. Set it to 0 to email every occurrence. The next email says how
+    | many repeats were held back.
     |
     */
     'throttle_minutes' => env('EXCEPTION_EMAIL_THROTTLE_MINUTES', 5),

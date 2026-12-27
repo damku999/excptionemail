@@ -36,11 +36,17 @@ class EmailTest extends Command
     {
         $this->overrideConfig();
 
+        if ($this->config->get('exceptionemail.silent')) {
+            $this->warn('No email was sent, because IS_EXCEPTION_EMAIL_SILENT is true.');
+
+            return;
+        }
+
         try {
             // Capture DummyException and send email
-            app('exceptionemail')->captureException(new DummyException);
+            app('exceptionemail')->captureException(new DummyException, true);
             $this->info('ExceptionEmail is working fine ✅');
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             (new ConsoleApplication)->renderThrowable($e, $this->output);
         }
     }

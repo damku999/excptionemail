@@ -6,10 +6,37 @@ use Psr\Log\LoggerInterface;
 use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Config\Repository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class ExceptionEmail
 {
+    /**
+     * Your own rule. Return true to skip the email.
+     *
+     * @var callable|null
+     */
+    private static $skipWhen;
+
+    /**
+     * How many repeats were held back since the last email.
+     *
+     * @var int
+     */
+    private $held = 0;
+
+    /**
+     * Set your own rule, for example in a service provider. Pass null to remove it.
+     *
+     * @param  callable|null $rule receives the exception, returns true to skip the email
+     * @return void
+     */
+    public static function skipWhen(?callable $rule)
+    {
+        static::$skipWhen = $rule;
+    }
+
     /**
      * The config implementation.
      *
@@ -79,10 +106,10 @@ class ExceptionEmail
             if ($this->isExceptionFromBot()) {
                 return;
             }
-            if ($this->isIgnoredException($exception)) {
+            if (! $testing && $this->isExcluded($exception)) {
                 return;
             }
-            if ($this->shouldCapture($exception) && ($testing || ! $this->wasJustSent($exception))) {
+            if ($this->shouldCapture($exception) && ($testing || $this->isDue($exception))) {
                 $this->capture($exception);
             }
         } catch (Throwable $e) {
@@ -108,11 +135,16 @@ class ExceptionEmail
      */
     private function capture($exception)
     {
-        $recipients = $this->recipientsFor($exception);
+        $recipients = $this->addresses($this->recipientsFor($exception));
+
+        if (! $recipients) {
+            return;
+        }
 
         $subject = $this->handler->convertExceptionToString($exception);
 
-        $body = $this->handler->convertExceptionToHtml($exception);
+        $body = $this->handler->convertExceptionToHtml($exception, $this->held);
+        $this->held = 0;
 
         $mail = new ErrorMailer($subject, $body);
         $mail->onConnection($this->config->get('exceptionemail.queue.connection'));
@@ -120,6 +152,10 @@ class ExceptionEmail
 
         if ($from = $this->config->get('exceptionemail.from')) {
             $mail->from($from);
+        }
+
+        if ($cc = $this->addresses($this->config->get('exceptionemail.cc'))) {
+            $mail->cc($cc);
         }
 
         $this->mailer->to($recipients)->send($mail);
@@ -143,27 +179,104 @@ class ExceptionEmail
     }
 
     /**
-     * Determine if the same error was already emailed within the throttle time.
+     * Decide if this occurrence is emailed now: "report_after" first, then the repeat limit.
      *
      * @param  Throwable|\Exception $exception
      * @return boolean
      */
-    private function wasJustSent($exception)
+    private function isDue($exception)
     {
-        $minutes = (int) $this->config->get('exceptionemail.throttle_minutes', 0);
-
-        if ($minutes < 1) {
-            return false;
+        if ($this->matches($exception, 'critical_exception')) {
+            return true;
         }
 
         $key = 'exceptionemail:'.sha1(get_class($exception).$exception->getFile().$exception->getLine());
 
         try {
-            return ! Cache::add($key, true, $minutes * 60);
+            $after = (int) $this->config->get('exceptionemail.report_after', 1);
+
+            if ($after > 1 && $this->count("{$key}:seen", 60 * (int) $this->config->get('exceptionemail.report_within_minutes', 60)) < $after) {
+                return false;
+            }
+
+            $minutes = (int) $this->config->get('exceptionemail.throttle_minutes', 0);
+
+            if ($minutes > 0 && ! Cache::add($key, true, $minutes * 60)) {
+                $this->count("{$key}:held", 86400);
+
+                return false;
+            }
+
+            $this->held = (int) Cache::pull("{$key}:held", 0);
         } catch (Throwable $e) {
             // A broken cache must not hide the error itself.
-            return false;
         }
+
+        return true;
+    }
+
+    /**
+     * Add one to a counter that expires.
+     *
+     * @param  string $key
+     * @param  int    $seconds
+     * @return int
+     */
+    private function count($key, $seconds)
+    {
+        Cache::add($key, 0, max(60, $seconds));
+
+        return (int) Cache::increment($key);
+    }
+
+    /**
+     * Determine if the exception is one of the classes in a config list.
+     *
+     * @param  Throwable|\Exception $exception
+     * @param  string $list
+     * @return boolean
+     */
+    private function matches($exception, $list)
+    {
+        foreach ((array) $this->config->get("exceptionemail.{$list}", []) as $type) {
+            if ($exception instanceof $type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Determine if a skip rule or an "ignored_*" setting excludes this error.
+     *
+     * @param  Throwable|\Exception $exception
+     * @return boolean
+     */
+    private function isExcluded($exception)
+    {
+        $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : null;
+        $rule = static::$skipWhen;
+
+        return $this->matches($exception, 'ignored_exception')
+            || in_array(app()->environment(), (array) $this->config->get('exceptionemail.ignored_environments', []), true)
+            || ($status !== null && in_array($status, array_map('intval', (array) $this->config->get('exceptionemail.ignored_status_codes', [])), true))
+            || Str::is((array) $this->config->get('exceptionemail.ignored_messages', []), $exception->getMessage())
+            || request()->is(...array_values((array) $this->config->get('exceptionemail.ignored_urls', [])))
+            || ($rule && $rule($exception));
+    }
+
+    /**
+     * Turn an array or a comma separated string into a list of addresses.
+     *
+     * @param  array|string|null $addresses
+     * @return array
+     */
+    private function addresses($addresses)
+    {
+        $addresses = is_string($addresses) ? explode(',', $addresses) : (array) $addresses;
+
+        return array_values(array_filter(array_map('trim', $addresses)));
     }
 
     /**
@@ -220,32 +333,12 @@ class ExceptionEmail
             return false;
         }
 
-        foreach ($ignored_bots as $bot) {
+        foreach ((array) $ignored_bots as $bot) {
             if ((strpos($agent, $bot) !== false)) {
                 return true;
             }
         }
 
-        return false;
-    }
-
-    /**
-     * Determine if the exception is from the into ignore.
-     *
-     * @return boolean
-     */
-    private function isIgnoredException($exception)
-    {
-        $ignored_exception = $this->config->get('exceptionemail.ignored_exception');
-        if (! is_array($ignored_exception)) {
-            return false;
-        }
-
-        foreach ($ignored_exception as $type) {
-            if ($exception instanceof $type) {
-                return true;
-            }
-        }
         return false;
     }
 }

@@ -55,9 +55,10 @@ class ErrorHandler
      * Create a html for the given exception.
      *
      * @param  \Exception $exception
+     * @param  int $held repeats held back since the last email
      * @return string
      */
-    public function convertExceptionToHtml($exception)
+    public function convertExceptionToHtml($exception, $held = 0)
     {
         $flat = $this->getFlattenedException($exception);
         $renderer = new HtmlErrorRenderer(true);
@@ -67,7 +68,7 @@ class ErrorHandler
             $content = !empty($exception->getMessage()) ? $exception->getMessage() : 'Some errors on the server please check log file for more information';
         }
 
-        return $this->decorate($content, $renderer->getStylesheet($flat), $flat);
+        return $this->decorate($content, $renderer->getStylesheet($flat), $flat, $held);
     }
 
     /**
@@ -102,15 +103,17 @@ class ErrorHandler
      * @param  string $css
      * @return string
      */
-    private function decorate($content, $css, $exception)
+    private function decorate($content, $css, $exception, $held)
     {
         if (!$this->isNotifyOnly()) {
             $content = $this->removeTitle($content);
         }
         $headers = $this->hideSecrets(request()->headers->all());
         $input = $this->hideSecrets(request()->all());
+        // The name only: options can hold passwords.
+        $command = app()->runningInConsole() ? ($_SERVER['argv'][1] ?? null) : null;
 
-        return $this->view->make('exceptionemail::email.body', compact('content', 'css', 'exception', 'headers', 'input'))->render();
+        return $this->view->make('exceptionemail::email.body', compact('content', 'css', 'exception', 'headers', 'input', 'held', 'command'))->render();
     }
 
     /**

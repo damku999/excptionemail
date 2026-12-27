@@ -76,6 +76,92 @@ class ExceptionEmailTest extends TestCase
         $this->assertCount(3, $this->subjects);
     }
 
+    private function report($error, $times = 1)
+    {
+        for ($i = 0; $i < $times; $i++) {
+            $this->app->make('exceptionemail')->captureException($error);
+        }
+    }
+
+    public function test_error_is_sent_after_it_happened_enough_times()
+    {
+        $this->app['config']->set('exceptionemail.report_after', 3);
+        $error = new RuntimeException('Boom');
+
+        $this->report($error, 2);
+        $this->assertCount(0, $this->subjects);
+
+        $this->report($error, 2);
+        $this->assertCount(1, $this->subjects);
+    }
+
+    public function test_critical_errors_are_always_sent()
+    {
+        $this->app['config']->set('exceptionemail.report_after', 5);
+        $this->app['config']->set('exceptionemail.critical_exception', [RuntimeException::class]);
+
+        $this->report(new RuntimeException('Boom'), 3);
+        $this->assertCount(3, $this->subjects);
+    }
+
+    public function test_next_email_says_how_many_were_held_back()
+    {
+        $error = new RuntimeException('Boom');
+        $this->report($error, 4);
+        $this->assertStringNotContainsString('since the last email', $this->bodies[0]);
+
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::now()->addMinutes(6));
+        $this->report($error);
+        \Illuminate\Support\Carbon::setTestNow();
+
+        $this->assertCount(2, $this->subjects);
+        $this->assertStringContainsString('3 more times since the last email', $this->bodies[1]);
+    }
+
+    public function test_ignore_lists()
+    {
+        $config = $this->app['config'];
+        $config->set('exceptionemail.capture', ['*']);
+        $config->set('exceptionemail.throttle_minutes', 0);
+        $this->app->instance('request', \Illuminate\Http\Request::create('/webhooks/stripe'));
+        $notFound = new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException('Gone');
+
+        foreach ([
+            'ignored_exception' => [\Symfony\Component\HttpKernel\Exception\HttpException::class],
+            'ignored_status_codes' => ['404'],
+            'ignored_messages' => ['Go*'],
+            'ignored_urls' => ['webhooks/*'],
+            'ignored_environments' => ['testing'],
+        ] as $list => $value) {
+            $config->set("exceptionemail.{$list}", $value);
+            $this->report($notFound);
+            $this->assertCount(0, $this->subjects, $list);
+            $config->set("exceptionemail.{$list}", []);
+        }
+
+        \Webmonks\ExceptionEmail\ExceptionEmail::skipWhen(function ($e) {
+            return $e->getMessage() === 'Gone';
+        });
+        $this->report($notFound);
+        $this->assertCount(0, $this->subjects);
+
+        \Webmonks\ExceptionEmail\ExceptionEmail::skipWhen(null);
+        $this->report($notFound);
+        $this->assertCount(1, $this->subjects);
+    }
+
+    public function test_addresses_can_be_a_comma_separated_string()
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->app['config']->set('exceptionemail.to', 'a@example.com, b@example.com');
+        $this->app['config']->set('exceptionemail.cc', 'c@example.com');
+
+        $this->app->make(\Webmonks\ExceptionEmail\ExceptionEmail::class)->captureException(new RuntimeException('Boom'), true);
+
+        $sent = \Illuminate\Support\Facades\Mail::queued(\Webmonks\ExceptionEmail\ErrorMailer::class);
+        $this->assertTrue($sent[0]->hasTo('a@example.com') && $sent[0]->hasTo('b@example.com') && $sent[0]->hasCc('c@example.com'));
+    }
+
     public function test_a_broken_cache_does_not_hide_the_error()
     {
         $this->app['config']->set('cache.default', 'missing-store');
